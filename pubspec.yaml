@@ -1,0 +1,30 @@
+name: zensus_frontend
+description: ZenSus Flutter auth client.
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.13.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.7.0
+  cupertino_icons: ^2.0.0
+  google_sign_in: ^7.2.0
+  url_launcher: ^6.3.1
+  crypto: ^3.0.6
+  google_fonts: ^8.2.1
+  desktop_multi_window: ^0.3.1
+  window_manager: ^0.6.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo.png
+    - assets/portal/
