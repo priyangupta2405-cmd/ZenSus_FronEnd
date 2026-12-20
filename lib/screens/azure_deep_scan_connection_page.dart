@@ -21,10 +21,12 @@ class AzureDeepScanConnectionPage extends StatefulWidget {
   final bool autoTestStoredCredentials;
 
   @override
-  State<AzureDeepScanConnectionPage> createState() => _AzureDeepScanConnectionPageState();
+  State<AzureDeepScanConnectionPage> createState() =>
+      _AzureDeepScanConnectionPageState();
 }
 
-class _AzureDeepScanConnectionPageState extends State<AzureDeepScanConnectionPage> {
+class _AzureDeepScanConnectionPageState
+    extends State<AzureDeepScanConnectionPage> {
   final _formKey = GlobalKey<FormState>();
   final _tenantController = TextEditingController();
   final _clientIdController = TextEditingController();
@@ -40,6 +42,7 @@ class _AzureDeepScanConnectionPageState extends State<AzureDeepScanConnectionPag
   String? _errorMessage;
   String? _tenantDashboardJson;
   String? _tenantDashboardMessage;
+  List<AzureSubscription> _azureSubscriptions = const [];
 
   OrganizationMembership? get _membership => _user.primaryMembership;
 
@@ -50,7 +53,9 @@ class _AzureDeepScanConnectionPageState extends State<AzureDeepScanConnectionPag
     _showForm = !widget.autoTestStoredCredentials;
     _prefillFromMembership();
     if (widget.autoTestStoredCredentials) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _testStoredCredentials());
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _testStoredCredentials(),
+      );
     }
   }
 
@@ -125,7 +130,9 @@ class _AzureDeepScanConnectionPageState extends State<AzureDeepScanConnectionPag
       setState(() {
         _testing = false;
         _busyMessage = null;
-        _errorMessage = result.message.isEmpty ? 'Azure connection failed.' : result.message;
+        _errorMessage = result.message.isEmpty
+            ? 'Azure connection failed.'
+            : result.message;
         _showForm = true;
         if (!useStoredCredentials) {
           _clientSecretController.clear();
@@ -168,13 +175,33 @@ class _AzureDeepScanConnectionPageState extends State<AzureDeepScanConnectionPag
       return;
     }
 
-    final payload = orgResult.resultJson.trim().isEmpty ? '{}' : orgResult.resultJson;
+    final payload = orgResult.resultJson.trim().isEmpty
+        ? '{}'
+        : orgResult.resultJson;
+    final subscriptionsResult = await _authService.fetchAzureSubscriptions(
+      email: _user.emailId,
+      organizationId: membership.organizationId,
+      useStoredCredentials: true,
+    );
+
+    final subscriptionStatusMessage = !subscriptionsResult.success
+        ? (subscriptionsResult.message.isNotEmpty
+              ? subscriptionsResult.message
+              : 'Unable to load Azure subscriptions.')
+        : subscriptionsResult.subscriptions.isEmpty
+        ? 'No Azure subscriptions were returned for this account.'
+        : null;
+
+    if (!mounted) {
+      return;
+    }
 
     setState(() {
       _testing = false;
       _busyMessage = null;
       _tenantDashboardJson = payload;
-      _tenantDashboardMessage = orgResult.message;
+      _tenantDashboardMessage = subscriptionStatusMessage;
+      _azureSubscriptions = subscriptionsResult.subscriptions;
     });
   }
 
@@ -190,7 +217,9 @@ class _AzureDeepScanConnectionPageState extends State<AzureDeepScanConnectionPag
     if (!result.success && result.message != 'No active login session') {
       setState(() {
         _signingOut = false;
-        _errorMessage = result.message.isEmpty ? 'Unable to sign out' : result.message;
+        _errorMessage = result.message.isEmpty
+            ? 'Unable to sign out'
+            : result.message;
       });
       return;
     }
@@ -224,17 +253,25 @@ class _AzureDeepScanConnectionPageState extends State<AzureDeepScanConnectionPag
             ? AzureSubscriptionsDashboardBody(
                 user: _user,
                 resultJson: dashboardJson,
+                subscriptions: _azureSubscriptions,
                 statusMessage: _tenantDashboardMessage,
                 signingOut: _signingOut,
                 onSignOut: _signOut,
               )
             : Column(
                 children: [
-                  SignedInHeader(user: _user, signingOut: _signingOut, onSignOut: _signOut),
+                  SignedInHeader(
+                    user: _user,
+                    signingOut: _signingOut,
+                    onSignOut: _signOut,
+                  ),
                   Expanded(
                     child: Center(
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 36,
+                        ),
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 520),
                           child: _AzureConnectionCard(
@@ -247,7 +284,9 @@ class _AzureDeepScanConnectionPageState extends State<AzureDeepScanConnectionPag
                             obscureSecret: _obscureSecret,
                             errorMessage: _errorMessage,
                             busyMessage: _busyMessage,
-                            onToggleSecret: () => setState(() => _obscureSecret = !_obscureSecret),
+                            onToggleSecret: () => setState(
+                              () => _obscureSecret = !_obscureSecret,
+                            ),
                             onTest: _testFromForm,
                           ),
                         ),
@@ -336,6 +375,15 @@ class _AzureConnectionCard extends StatelessWidget {
                     ),
                   ] else ...[
                     if (showForm) ...[
+                      Text(
+                        'Enter your Azure app credentials to connect this organization. After a successful connection, they are stored securely and reused on future sign-ins to load your subscriptions.',
+                        style: portalText(
+                          size: 13,
+                          color: PortalColors.muted,
+                          height: 1.45,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
                       Form(
                         key: formKey,
                         child: Column(
@@ -347,7 +395,9 @@ class _AzureConnectionCard extends StatelessWidget {
                               controller: tenantController,
                               enabled: !testing,
                               validator: (value) =>
-                                  value == null || value.trim().isEmpty ? 'Tenant ID is required' : null,
+                                  value == null || value.trim().isEmpty
+                                  ? 'Tenant ID is required'
+                                  : null,
                             ),
                             const SizedBox(height: 16),
                             _AzureField(
@@ -356,7 +406,9 @@ class _AzureConnectionCard extends StatelessWidget {
                               controller: clientIdController,
                               enabled: !testing,
                               validator: (value) =>
-                                  value == null || value.trim().isEmpty ? 'Client ID is required' : null,
+                                  value == null || value.trim().isEmpty
+                                  ? 'Client ID is required'
+                                  : null,
                             ),
                             const SizedBox(height: 16),
                             _AzureField(
@@ -366,14 +418,19 @@ class _AzureConnectionCard extends StatelessWidget {
                               enabled: !testing,
                               obscure: obscureSecret,
                               suffix: IconButton(
-                                tooltip: obscureSecret ? 'Show secret' : 'Hide secret',
+                                tooltip: obscureSecret
+                                    ? 'Show secret'
+                                    : 'Hide secret',
                                 onPressed: testing ? null : onToggleSecret,
                                 icon: Icon(
-                                  obscureSecret ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                                  obscureSecret
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
                                   color: PortalColors.muted,
                                 ),
                               ),
-                              validator: (value) => value == null || value.isEmpty
+                              validator: (value) =>
+                                  value == null || value.isEmpty
                                   ? 'Client Secret is required'
                                   : null,
                             ),
@@ -382,19 +439,30 @@ class _AzureConnectionCard extends StatelessWidget {
                               onPressed: testing ? null : onTest,
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: PortalColors.ink,
-                                side: const BorderSide(color: PortalColors.outlineBorder),
-                                padding: const EdgeInsets.symmetric(vertical: 14),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                side: const BorderSide(
+                                  color: PortalColors.outlineBorder,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
                               ),
                               child: testing
                                   ? const SizedBox(
                                       height: 20,
                                       width: 20,
-                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
                                     )
                                   : Text(
                                       'Test Connection',
-                                      style: portalText(size: 15, weight: FontWeight.w600),
+                                      style: portalText(
+                                        size: 15,
+                                        weight: FontWeight.w600,
+                                      ),
                                     ),
                             ),
                           ],
@@ -455,7 +523,14 @@ class _AzureField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: portalText(size: 13, weight: FontWeight.w600, color: PortalColors.heading)),
+        Text(
+          label,
+          style: portalText(
+            size: 13,
+            weight: FontWeight.w600,
+            color: PortalColors.heading,
+          ),
+        ),
         const SizedBox(height: 8),
         TextFormField(
           controller: controller,
@@ -467,7 +542,10 @@ class _AzureField extends StatelessWidget {
             hintText: hint,
             hintStyle: portalText(size: 15, color: PortalColors.unavailable),
             suffixIcon: suffix,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 14,
+            ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
               borderSide: const BorderSide(color: PortalColors.fieldBorder),
@@ -478,7 +556,10 @@ class _AzureField extends StatelessWidget {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: PortalColors.blue, width: 1.4),
+              borderSide: const BorderSide(
+                color: PortalColors.blue,
+                width: 1.4,
+              ),
             ),
           ),
         ),
