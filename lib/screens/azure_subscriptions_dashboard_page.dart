@@ -64,6 +64,13 @@ String _text(Map<String, dynamic>? data, String key, String fallback) {
   return value == null || value.isEmpty ? fallback : value;
 }
 
+DateTime? _reportTimestamp(dynamic data) {
+  if (data is! Map) return null;
+  final value = data['syncedAt'];
+  if (value is! String) return null;
+  return DateTime.tryParse(value)?.toLocal();
+}
+
 class AzureSubscriptionsDashboardPage extends StatelessWidget {
   const AzureSubscriptionsDashboardPage({
     super.key,
@@ -155,9 +162,10 @@ class _ResponsiveDashboardShellState extends State<_ResponsiveDashboardShell> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _dashboardScrollController = ScrollController(keepScrollOffset: false);
   final _authService = AuthService();
-  String _activeMenu = 'Dashboard';
+  String _activeMenu = 'Cost / FinOps';
   String? _selectedSubscriptionId;
   CostGuardReportResult? _report;
+  DateTime? _lastSyncedAt;
   bool _loadingReport = false;
   String? _reportError;
 
@@ -196,6 +204,7 @@ class _ResponsiveDashboardShellState extends State<_ResponsiveDashboardShell> {
       _loadingReport = false;
       _report = result.success ? result : null;
       _reportError = result.success ? null : result.message;
+      _lastSyncedAt = result.success ? _reportTimestamp(result.data) : null;
     });
   }
 
@@ -217,6 +226,9 @@ class _ResponsiveDashboardShellState extends State<_ResponsiveDashboardShell> {
       _loadingReport = false;
       _report = result.success ? result : null;
       _reportError = result.success ? null : result.message;
+      if (result.success) {
+        _lastSyncedAt = _reportTimestamp(result.data);
+      }
     });
   }
 
@@ -225,19 +237,29 @@ class _ResponsiveDashboardShellState extends State<_ResponsiveDashboardShell> {
     setState(() {
       _selectedSubscriptionId = id;
       _report = null;
+      _lastSyncedAt = null;
     });
     _loadReport();
   }
 
-  static const _menuItems = <({IconData icon, String label})>[
-    (icon: Icons.grid_view_rounded, label: 'Dashboard'),
-    (icon: Icons.shield_outlined, label: 'Security'),
-    (icon: Icons.pie_chart_outline_rounded, label: 'Cost / FinOps'),
-    (icon: Icons.settings_suggest_outlined, label: 'Operations'),
-    (icon: Icons.people_outline_rounded, label: 'Identity & Access'),
-    (icon: Icons.rule_outlined, label: 'Compliance'),
-    (icon: Icons.description_outlined, label: 'Reports'),
-    (icon: Icons.settings_outlined, label: 'Settings'),
+  static const _menuItems = <({IconData icon, String label, bool locked})>[
+    (icon: Icons.grid_view_rounded, label: 'Dashboard', locked: false),
+    (
+      icon: Icons.pie_chart_outline_rounded,
+      label: 'Cost / FinOps',
+      locked: false,
+    ),
+    (icon: Icons.shield_outlined, label: 'Security', locked: true),
+
+    (icon: Icons.settings_suggest_outlined, label: 'Operations', locked: true),
+    (
+      icon: Icons.people_outline_rounded,
+      label: 'Identity & Access',
+      locked: true,
+    ),
+    (icon: Icons.rule_outlined, label: 'Compliance', locked: true),
+    (icon: Icons.description_outlined, label: 'Reports', locked: true),
+    (icon: Icons.settings_outlined, label: 'Settings', locked: true),
   ];
 
   Widget _navigation({bool compact = false}) {
@@ -259,33 +281,48 @@ class _ResponsiveDashboardShellState extends State<_ResponsiveDashboardShell> {
                   color: _activeMenu == item.label ? _blue : Colors.transparent,
                   borderRadius: BorderRadius.circular(9),
                   child: InkWell(
-                    onTap: () {
-                      setState(() => _activeMenu = item.label);
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (_dashboardScrollController.hasClients) {
-                          _dashboardScrollController.jumpTo(0);
-                        }
-                      });
-                      if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
-                        Navigator.pop(context);
-                      }
-                    },
+                    onTap: item.locked
+                        ? null
+                        : () {
+                            setState(() => _activeMenu = item.label);
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (_dashboardScrollController.hasClients) {
+                                _dashboardScrollController.jumpTo(0);
+                              }
+                            });
+                            if (_scaffoldKey.currentState?.isDrawerOpen ??
+                                false) {
+                              Navigator.pop(context);
+                            }
+                          },
                     borderRadius: BorderRadius.circular(9),
                     child: Tooltip(
-                      message: compact ? item.label : '',
+                      message: item.locked
+                          ? '${item.label} (Locked)'
+                          : (compact ? item.label : ''),
                       child: Padding(
                         padding: EdgeInsets.symmetric(
                           horizontal: compact ? 10 : 12,
                           vertical: 11,
                         ),
                         child: compact
-                            ? Icon(item.icon, size: 19, color: Colors.white)
+                            ? Icon(
+                                item.locked
+                                    ? Icons.lock_outline_rounded
+                                    : item.icon,
+                                size: 19,
+                                color: item.locked
+                                    ? Colors.white54
+                                    : Colors.white,
+                              )
                             : Row(
                                 children: [
                                   Icon(
                                     item.icon,
                                     size: 19,
-                                    color: Colors.white,
+                                    color: item.locked
+                                        ? Colors.white54
+                                        : Colors.white,
                                   ),
                                   const SizedBox(width: 11),
                                   Expanded(
@@ -297,10 +334,20 @@ class _ResponsiveDashboardShellState extends State<_ResponsiveDashboardShell> {
                                         weight: _activeMenu == item.label
                                             ? FontWeight.w700
                                             : FontWeight.w500,
-                                        color: Colors.white,
+                                        color: item.locked
+                                            ? Colors.white54
+                                            : Colors.white,
                                       ),
                                     ),
                                   ),
+                                  if (item.locked) ...[
+                                    const SizedBox(width: 6),
+                                    const Icon(
+                                      Icons.lock_outline_rounded,
+                                      size: 15,
+                                      color: Colors.white54,
+                                    ),
+                                  ],
                                 ],
                               ),
                       ),
@@ -370,6 +417,7 @@ class _ResponsiveDashboardShellState extends State<_ResponsiveDashboardShell> {
                                 onSubscriptionChanged: _selectSubscription,
                                 onRefresh: _syncReport,
                                 isRefreshing: _loadingReport,
+                                lastSyncedAt: _lastSyncedAt,
                               ),
                             ),
                             Expanded(
@@ -468,6 +516,7 @@ class TenantHeaderBar extends StatefulWidget {
     required this.onSubscriptionChanged,
     required this.onRefresh,
     this.isRefreshing = false,
+    this.lastSyncedAt,
   });
 
   final Map<String, dynamic>? organization;
@@ -479,6 +528,7 @@ class TenantHeaderBar extends StatefulWidget {
   final ValueChanged<String?> onSubscriptionChanged;
   final Future<void> Function() onRefresh;
   final bool isRefreshing;
+  final DateTime? lastSyncedAt;
 
   @override
   State<TenantHeaderBar> createState() => _TenantHeaderBarState();
@@ -486,7 +536,6 @@ class TenantHeaderBar extends StatefulWidget {
 
 class _TenantHeaderBarState extends State<TenantHeaderBar> {
   String _scope = 'Subscription';
-  DateTime _lastUpdated = DateTime.now();
 
   String _formatLastUpdated(DateTime dt) {
     const months = [
@@ -694,14 +743,7 @@ class _TenantHeaderBarState extends State<TenantHeaderBar> {
         Text('DATA', style: sectionLabelStyle),
         const SizedBox(height: 4),
         OutlinedButton.icon(
-          onPressed: widget.isRefreshing
-              ? null
-              : () async {
-                  await widget.onRefresh();
-                  if (mounted) {
-                    setState(() => _lastUpdated = DateTime.now());
-                  }
-                },
+          onPressed: widget.isRefreshing ? null : widget.onRefresh,
           icon: widget.isRefreshing
               ? const SizedBox(
                   width: 15,
@@ -725,7 +767,7 @@ class _TenantHeaderBarState extends State<TenantHeaderBar> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Last updated: ${_formatLastUpdated(_lastUpdated)}',
+          'Last updated: ${widget.lastSyncedAt == null ? '—' : _formatLastUpdated(widget.lastSyncedAt!)}',
           overflow: TextOverflow.ellipsis,
           style: portalText(size: 9.5, color: _muted),
         ),
@@ -1072,7 +1114,7 @@ class CostGuardReportView extends StatelessWidget {
       final json = d.toJson();
       if (json is Map) return Map<String, dynamic>.from(json);
     } catch (_) {}
-    return <String, dynamic>{};
+    return {};
   }
 
   @override
@@ -1169,8 +1211,7 @@ class CostGuardReportView extends StatelessWidget {
               .whereType()
               .map((m) => Map<String, dynamic>.from(m))
               .toList()
-        : [];
-
+        : const [];
 
     final mtdCost = _num(summary, 'mtdCost');
     final yesterdaySpend = _num(summary, 'yesterdaySpend');
