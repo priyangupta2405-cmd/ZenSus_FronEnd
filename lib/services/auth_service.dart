@@ -54,7 +54,10 @@ class AuthService {
       if (decoded is Map<String, dynamic>) {
         final rawNames = decoded['names'];
         final names = rawNames is List
-            ? rawNames.map((name) => name.toString()).where((name) => name.isNotEmpty).toList()
+            ? rawNames
+                  .map((name) => name.toString())
+                  .where((name) => name.isNotEmpty)
+                  .toList()
             : <String>[];
         if (decoded['success'] == true && names.isNotEmpty) {
           _subscriptionNameCache = names;
@@ -62,11 +65,17 @@ class AuthService {
         }
         return SubscriptionNames(
           success: false,
-          message: names.isEmpty ? 'No services are available' : 'Unexpected server response',
+          message: names.isEmpty
+              ? 'No services are available'
+              : 'Unexpected server response',
           names: names,
         );
       }
-      return const SubscriptionNames(success: false, message: 'Unexpected server response', names: []);
+      return const SubscriptionNames(
+        success: false,
+        message: 'Unexpected server response',
+        names: [],
+      );
     } catch (_) {
       return const SubscriptionNames(
         success: false,
@@ -169,10 +178,7 @@ class AuthService {
     String? confirmPassword,
     String? employeeId,
   }) {
-    final body = <String, dynamic>{
-      'email': email.trim(),
-      'code': code.trim(),
-    };
+    final body = <String, dynamic>{'email': email.trim(), 'code': code.trim()};
     if (username != null && username.trim().isNotEmpty) {
       body['username'] = username.trim();
     }
@@ -198,7 +204,8 @@ class AuthService {
       'organizationId': organizationId,
       'requestedByEmail': requestedByEmail.trim(),
       'name': name.trim(),
-      if (description != null && description.trim().isNotEmpty) 'description': description.trim(),
+      if (description != null && description.trim().isNotEmpty)
+        'description': description.trim(),
     });
   }
 
@@ -222,14 +229,18 @@ class AuthService {
     required int organizationId,
     required String email,
   }) async {
-    return _getOrgList('/orgs/$organizationId/members?email=${Uri.encodeQueryComponent(email.trim())}');
+    return _getOrgList(
+      '/orgs/$organizationId/members?email=${Uri.encodeQueryComponent(email.trim())}',
+    );
   }
 
   Future<OrgListResult> listProjects({
     required int organizationId,
     required String email,
   }) async {
-    return _getOrgList('/orgs/$organizationId/projects?email=${Uri.encodeQueryComponent(email.trim())}');
+    return _getOrgList(
+      '/orgs/$organizationId/projects?email=${Uri.encodeQueryComponent(email.trim())}',
+    );
   }
 
   Future<AzureSubscriptionsResult> fetchGraphOrganization({
@@ -261,7 +272,8 @@ class AuthService {
             body: jsonEncode({
               'email': email.trim(),
               'organizationId': organizationId,
-              if (accessToken != null && accessToken.isNotEmpty) 'accessToken': accessToken,
+              if (accessToken != null && accessToken.isNotEmpty)
+                'accessToken': accessToken,
               'useStoredCredentials': useStoredCredentials,
             }),
           )
@@ -291,7 +303,8 @@ class AuthService {
   Future<AzureSubscriptionsResult> fetchAzureSubscriptions({
     required String email,
     required int organizationId,
-    required String accessToken,
+    String? accessToken,
+    bool useStoredCredentials = false,
   }) async {
     try {
       final response = await http
@@ -304,7 +317,11 @@ class AuthService {
             body: jsonEncode({
               'email': email.trim(),
               'organizationId': organizationId,
-              'accessToken': accessToken,
+              if (!useStoredCredentials &&
+                  accessToken != null &&
+                  accessToken.isNotEmpty)
+                'accessToken': accessToken,
+              'useStoredCredentials': useStoredCredentials,
             }),
           )
           .timeout(const Duration(seconds: 60));
@@ -322,6 +339,147 @@ class AuthService {
         message: 'Unable to reach server. Confirm the backend is running.',
       );
     }
+  }
+
+  Future<CostGuardReportResult> fetchCostGuardReport({
+    required int mysqlTenantId,
+    required String subscriptionId,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/reports/cost-guard').replace(
+      queryParameters: {
+        'mysqlTenantId': mysqlTenantId.toString(),
+        'subscriptionId': subscriptionId,
+      },
+    );
+    try {
+      final response = await http
+          .get(uri, headers: const {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 45));
+      dynamic decoded;
+      try {
+        decoded = jsonDecode(response.body);
+      } catch (_) {
+        decoded = response.body;
+      }
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final message = decoded is Map<String, dynamic>
+            ? decoded['message']?.toString() ?? decoded['detail']?.toString()
+            : null;
+        return CostGuardReportResult(
+          success: false,
+          message: message?.isNotEmpty == true
+              ? message!
+              : 'Cost report request failed (HTTP ${response.statusCode}).',
+        );
+      }
+
+      if (decoded is Map<String, dynamic>) {
+        final successful = decoded['success'] != false;
+        final message = decoded['message']?.toString() ?? '';
+        dynamic report = decoded;
+        for (final key in const ['data', 'report', 'result']) {
+          final nested = decoded[key];
+          if (nested is Map || nested is List) {
+            report = nested;
+            break;
+          }
+        }
+        return CostGuardReportResult(
+          success: successful,
+          message: message,
+          data: report,
+        );
+      }
+      if (decoded is List) {
+        return CostGuardReportResult(success: true, data: decoded);
+      }
+      return const CostGuardReportResult(
+        success: false,
+        message: 'The cost report response was not valid JSON data.',
+      );
+    } catch (error) {
+      return CostGuardReportResult(
+        success: false,
+        message: 'Unable to load the cost report: $error',
+      );
+    }
+  }
+
+  Future<CostGuardReportResult> syncCostGuardReport({
+    required int mysqlTenantId,
+    required String subscriptionId,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/reports/cost-guard/sync').replace(
+      queryParameters: {
+        'mysqlTenantId': mysqlTenantId.toString(),
+        'subscriptionId': subscriptionId,
+      },
+    );
+    try {
+      final response = await http
+          .post(uri, headers: const {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 120));
+      dynamic decoded;
+      try {
+        decoded = jsonDecode(response.body);
+      } catch (_) {
+        decoded = response.body;
+      }
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final message = decoded is Map<String, dynamic>
+            ? decoded['message']?.toString() ?? decoded['detail']?.toString()
+            : null;
+        return CostGuardReportResult(
+          success: false,
+          message: message?.isNotEmpty == true
+              ? message!
+              : 'Cost report sync failed (HTTP ${response.statusCode}).',
+        );
+      }
+
+      if (decoded is Map<String, dynamic>) {
+        dynamic report = decoded;
+        for (final key in const ['data', 'report', 'result']) {
+          final nested = decoded[key];
+          if (nested is Map || nested is List) {
+            report = nested;
+            break;
+          }
+        }
+        return CostGuardReportResult(
+          success: decoded['success'] != false,
+          message: decoded['message']?.toString() ?? '',
+          data: report,
+        );
+      }
+      return const CostGuardReportResult(
+        success: false,
+        message: 'The cost report sync response was not valid JSON data.',
+      );
+    } catch (error) {
+      return CostGuardReportResult(
+        success: false,
+        message: 'Unable to sync the cost report: $error',
+      );
+    }
+  }
+
+  Future<CostGuardReportResult> syncAndFetchCostGuardReport({
+    required int mysqlTenantId,
+    required String subscriptionId,
+  }) async {
+    final syncResult = await syncCostGuardReport(
+      mysqlTenantId: mysqlTenantId,
+      subscriptionId: subscriptionId,
+    );
+    if (!syncResult.success) return syncResult;
+
+    return fetchCostGuardReport(
+      mysqlTenantId: mysqlTenantId,
+      subscriptionId: subscriptionId,
+    );
   }
 
   Future<AzureTestConnectionResult> testAzureConnection({
@@ -404,7 +562,10 @@ class AuthService {
           projects: projects,
         );
       }
-      return const OrgListResult(success: false, message: 'Unexpected server response');
+      return const OrgListResult(
+        success: false,
+        message: 'Unexpected server response',
+      );
     } catch (_) {
       return const OrgListResult(
         success: false,
@@ -473,18 +634,22 @@ class AzureSubscriptionsResult {
   final bool success;
   final String message;
   final String resultJson;
+  final List<AzureSubscription> subscriptions;
 
   const AzureSubscriptionsResult({
     required this.success,
     required this.message,
     this.resultJson = '',
+    this.subscriptions = const [],
   });
 
   factory AzureSubscriptionsResult.fromJson(Map<String, dynamic> json) {
+    final resultJson = _coerceResultJson(json['resultJson']);
     return AzureSubscriptionsResult(
       success: json['success'] == true,
       message: json['message']?.toString() ?? '',
-      resultJson: _coerceResultJson(json['resultJson']),
+      resultJson: resultJson,
+      subscriptions: _parseSubscriptions(resultJson),
     );
   }
 
@@ -497,6 +662,60 @@ class AzureSubscriptionsResult {
     }
     return jsonEncode(raw);
   }
+
+  static List<AzureSubscription> _parseSubscriptions(String raw) {
+    if (raw.trim().isEmpty) return const [];
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } catch (_) {
+      return const [];
+    }
+    final found = <String, AzureSubscription>{};
+
+    void visit(dynamic value) {
+      if (value is List) {
+        for (final item in value) {
+          visit(item);
+        }
+      } else if (value is Map) {
+        final map = Map<String, dynamic>.from(value);
+        final id = (map['subscriptionId'] ?? map['id'] ?? '').toString().trim();
+        final name =
+            (map['displayName'] ?? map['subscriptionName'] ?? map['name'] ?? id)
+                .toString()
+                .trim();
+        if (id.isNotEmpty) {
+          found[id] = AzureSubscription(id: id, name: name);
+        }
+        for (final child in map.values) {
+          if (child is Map || child is List) visit(child);
+        }
+      }
+    }
+
+    visit(decoded);
+    return found.values.toList(growable: false);
+  }
+}
+
+class AzureSubscription {
+  final String id;
+  final String name;
+
+  const AzureSubscription({required this.id, required this.name});
+}
+
+class CostGuardReportResult {
+  final bool success;
+  final String message;
+  final dynamic data;
+
+  const CostGuardReportResult({
+    required this.success,
+    this.message = '',
+    this.data,
+  });
 }
 
 class AzureTestConnectionResult {

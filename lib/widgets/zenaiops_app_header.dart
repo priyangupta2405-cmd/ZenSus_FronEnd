@@ -13,12 +13,14 @@ class ZenAiOpsAppHeader extends StatelessWidget {
     required this.roleLabel,
     required this.signingOut,
     required this.onSignOut,
+    this.onMenuPressed,
   });
 
   final String userName;
   final String roleLabel;
   final bool signingOut;
   final VoidCallback onSignOut;
+  final VoidCallback? onMenuPressed;
 
   static String displayNameFor(User user) {
     final name = user.username.trim();
@@ -42,7 +44,9 @@ class ZenAiOpsAppHeader extends StatelessWidget {
     return role
         .replaceAll('_', ' ')
         .split(RegExp(r'\s+'))
-        .map((part) => part.isEmpty ? '' : '${part[0].toUpperCase()}${part.substring(1).toLowerCase()}')
+        .map((part) => part.isEmpty
+            ? ''
+            : '${part[0].toUpperCase()}${part.substring(1).toLowerCase()}')
         .join(' ');
   }
 
@@ -58,21 +62,31 @@ class ZenAiOpsAppHeader extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
-            colors: [Color(0xFF102849), Color(0xFF123D64), Color(0xFF092848)],
+            colors: [
+              Color(0xFF102A4C),
+              Color(0xFF163F70),
+              Color(0xFF0A294D),
+            ],
           ),
         ),
         child: Stack(
           children: [
             Positioned.fill(child: CustomPaint(painter: _HeaderWavePainter())),
-            Positioned(
-              right: compact ? 40 : 120,
+                                    Positioned(
+              right: compact ? 40 : 380,
               top: 0,
               bottom: 0,
               child: Opacity(
-                opacity: 0.35,
-                child: Icon(Icons.cloud_outlined, size: compact ? 72 : 100, color: Colors.white.withValues(alpha: 0.5)),
+                opacity: 0.14,
+                child: Icon(
+                  Icons.cloud_outlined,
+                  size: compact ? 72 : 100,
+                  color: Colors.white.withValues(alpha: 0.5),
+                ),
               ),
             ),
+
+
             SafeArea(
               bottom: false,
               child: SizedBox(
@@ -81,23 +95,36 @@ class ZenAiOpsAppHeader extends StatelessWidget {
                   padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 22),
                   child: Row(
                     children: [
-                      Flexible(
-                        flex: compact ? 0 : 2,
-                        child: Image.asset(
-                          'assets/logo.png',
-                          height: compact ? 34 : 42,
-                          fit: BoxFit.contain,
-                          alignment: Alignment.centerLeft,
+                      if (compact && onMenuPressed != null) ...[
+                        IconButton(
+                          tooltip: 'Open navigation',
+                          onPressed: onMenuPressed,
+                          icon: const Icon(
+                            Icons.menu_rounded,
+                            color: Colors.white,
+                          ),
                         ),
+                        const SizedBox(width: 4),
+                      ],
+                      // Left: Logo + Divider + Product Name
+                      Image.asset(
+                        'assets/logo.png',
+                        height: compact ? 34 : 42,
+                        fit: BoxFit.contain,
+                        alignment: Alignment.centerLeft,
                       ),
+                      if (compact) const SizedBox(width: 8),
                       if (!compact) ...[
-                        const SizedBox(width: 18),
-                        Container(width: 1, height: 36, color: Colors.white.withValues(alpha: 0.28)),
-                        const SizedBox(width: 18),
+                        const SizedBox(width: 14),
+                        Container(
+                          width: 1,
+                          height: 36,
+                          color: Colors.white.withValues(alpha: 0.28),
+                        ),
+                        const SizedBox(width: 14),
                       ],
                       if (showProductSubtitle)
-                        Flexible(
-                          flex: 3,
+                        Expanded(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,17 +154,23 @@ class ZenAiOpsAppHeader extends StatelessWidget {
                                 ),
                             ],
                           ),
-                        ),
-                      const Spacer(),
-                      if (!compact)
-                        _HeaderIconButton(
-                          icon: Icons.notifications_outlined,
-                          showBadge: true,
-                          onPressed: () {},
-                        ),
-                      if (!compact) const SizedBox(width: 8),
-                      Container(width: 1, height: 36, color: Colors.white.withValues(alpha: 0.28)),
-                      const SizedBox(width: 10),
+                        )
+                      else
+                        const Spacer(),
+
+                      const SizedBox(width: 12),
+                      _HeaderIconButton(
+                        icon: Icons.notifications_outlined,
+                        showBadge: true,
+                        onPressed: () {},
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        width: 1,
+                        height: 36,
+                        color: Colors.white.withValues(alpha: 0.28),
+                      ),
+                      const SizedBox(width: 12),
                       _ProfileAndSignOut(
                         compact: compact,
                         userName: userName,
@@ -180,94 +213,44 @@ class _ProfileAndSignOut extends StatelessWidget {
         CircleAvatar(
           radius: compact ? 17 : 19,
           backgroundColor: const Color(0xFF1A7BBE),
-          child: Icon(Icons.person_outline, color: Colors.white, size: compact ? 20 : 22),
+          child: Icon(
+            Icons.person_outline,
+            color: Colors.white,
+            size: compact ? 20 : 22,
+          ),
         ),
         if (!compact) ...[
           const SizedBox(width: 10),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 200),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  userName,
-                  overflow: TextOverflow.ellipsis,
-                  style: portalText(size: 14.5, weight: FontWeight.w700, color: Colors.white, height: 1.15),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                userName,
+                overflow: TextOverflow.ellipsis,
+                style: portalText(
+                  size: 14.5,
+                  weight: FontWeight.w700,
+                  color: Colors.white,
+                  height: 1.15,
                 ),
-                Text(
-                  roleLabel,
-                  overflow: TextOverflow.ellipsis,
-                  style: portalText(size: 12, weight: FontWeight.w500, color: Colors.white.withValues(alpha: 0.78)),
+              ),
+              Text(
+                roleLabel,
+                overflow: TextOverflow.ellipsis,
+                style: portalText(
+                  size: 12,
+                  weight: FontWeight.w500,
+                  color: Colors.white.withValues(alpha: 0.78),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ],
     );
 
-    if (compact) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          profile,
-          const SizedBox(width: 8),
-          _SignOutControl(compact: true, signingOut: signingOut, onSignOut: onSignOut),
-        ],
-      );
-    }
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        profile,
-        const SizedBox(width: 14),
-        _SignOutControl(compact: false, signingOut: signingOut, onSignOut: onSignOut),
-      ],
-    );
-  }
-}
-
-class _SignOutControl extends StatelessWidget {
-  const _SignOutControl({
-    required this.compact,
-    required this.signingOut,
-    required this.onSignOut,
-  });
-
-  final bool compact;
-  final bool signingOut;
-  final VoidCallback onSignOut;
-
-  @override
-  Widget build(BuildContext context) {
-    return TextButton.icon(
-      onPressed: signingOut ? null : onSignOut,
-      icon: signingOut
-          ? SizedBox(
-              width: compact ? 14 : 16,
-              height: compact ? 14 : 16,
-              child: const CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-            )
-          : Icon(Icons.logout_rounded, size: compact ? 16 : 18, color: Colors.white.withValues(alpha: 0.95)),
-      label: Text(
-        'Sign out',
-        style: portalText(
-          size: compact ? 12.5 : 13.5,
-          weight: FontWeight.w700,
-          color: Colors.white,
-        ),
-      ),
-      style: TextButton.styleFrom(
-        foregroundColor: Colors.white,
-        padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12, vertical: 8),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
-        ),
-      ),
-    );
+    return profile;
   }
 }
 
@@ -297,7 +280,10 @@ class _HeaderIconButton extends StatelessWidget {
               child: Container(
                 width: 8,
                 height: 8,
-                decoration: const BoxDecoration(color: Color(0xFFE53935), shape: BoxShape.circle),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFE53935),
+                  shape: BoxShape.circle,
+                ),
               ),
             ),
         ],
@@ -325,7 +311,12 @@ class _HeaderWavePainter extends CustomPainter {
         path.lineTo(x, y + math.sin((x / size.width) * math.pi * 3 + i) * 6);
       }
     }
-    canvas.drawPath(path, paint..strokeWidth = 1.2..style = PaintingStyle.stroke);
+    canvas.drawPath(
+      path,
+      paint
+        ..strokeWidth = 1.2
+        ..style = PaintingStyle.stroke,
+    );
   }
 
   @override
