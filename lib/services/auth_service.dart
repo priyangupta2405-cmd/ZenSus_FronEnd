@@ -342,12 +342,14 @@ class AuthService {
   }
 
   Future<CostGuardReportResult> fetchCostGuardReport({
-    required int mysqlTenantId,
+    required int organizationId,
+    required String email,
     required String subscriptionId,
   }) async {
     final uri = Uri.parse('$baseUrl/api/reports/cost-guard').replace(
       queryParameters: {
-        'mysqlTenantId': mysqlTenantId.toString(),
+        'organizationId': organizationId.toString(),
+        'email': email.trim(),
         'subscriptionId': subscriptionId,
       },
     );
@@ -407,12 +409,14 @@ class AuthService {
   }
 
   Future<CostGuardReportResult> syncCostGuardReport({
-    required int mysqlTenantId,
+    required int organizationId,
+    required String email,
     required String subscriptionId,
   }) async {
     final uri = Uri.parse('$baseUrl/api/reports/cost-guard/sync').replace(
       queryParameters: {
-        'mysqlTenantId': mysqlTenantId.toString(),
+        'organizationId': organizationId.toString(),
+        'email': email.trim(),
         'subscriptionId': subscriptionId,
       },
     );
@@ -467,17 +471,20 @@ class AuthService {
   }
 
   Future<CostGuardReportResult> syncAndFetchCostGuardReport({
-    required int mysqlTenantId,
+    required int organizationId,
+    required String email,
     required String subscriptionId,
   }) async {
     final syncResult = await syncCostGuardReport(
-      mysqlTenantId: mysqlTenantId,
+      organizationId: organizationId,
+      email: email,
       subscriptionId: subscriptionId,
     );
     if (!syncResult.success) return syncResult;
 
     return fetchCostGuardReport(
-      mysqlTenantId: mysqlTenantId,
+      organizationId: organizationId,
+      email: email,
       subscriptionId: subscriptionId,
     );
   }
