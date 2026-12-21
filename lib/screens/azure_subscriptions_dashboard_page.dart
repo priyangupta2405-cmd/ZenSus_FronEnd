@@ -169,8 +169,6 @@ class _ResponsiveDashboardShellState extends State<_ResponsiveDashboardShell> {
   bool _loadingReport = false;
   String? _reportError;
 
-  static const _mysqlTenantId = 1;
-
   @override
   void initState() {
     super.initState();
@@ -191,12 +189,26 @@ class _ResponsiveDashboardShellState extends State<_ResponsiveDashboardShell> {
   Future<void> _loadReport() async {
     final subscriptionId = _selectedSubscriptionId;
     if (subscriptionId == null || subscriptionId.isEmpty) return;
+    final organizationId =
+        widget.user.primaryOrganizationId ??
+        widget.user.primaryMembership?.organizationId;
+    final email = widget.user.emailId.trim();
+    if (organizationId == null || organizationId <= 0 || email.isEmpty) {
+      setState(() {
+        _loadingReport = false;
+        _report = null;
+        _reportError =
+            'An organization and user email are required to load Cost Guard.';
+      });
+      return;
+    }
     setState(() {
       _loadingReport = true;
       _reportError = null;
     });
     final result = await _authService.fetchCostGuardReport(
-      mysqlTenantId: _mysqlTenantId,
+      organizationId: organizationId,
+      email: email,
       subscriptionId: subscriptionId,
     );
     if (!mounted || subscriptionId != _selectedSubscriptionId) return;
@@ -213,12 +225,26 @@ class _ResponsiveDashboardShellState extends State<_ResponsiveDashboardShell> {
     if (subscriptionId == null || subscriptionId.isEmpty || _loadingReport) {
       return;
     }
+    final organizationId =
+        widget.user.primaryOrganizationId ??
+        widget.user.primaryMembership?.organizationId;
+    final email = widget.user.emailId.trim();
+    if (organizationId == null || organizationId <= 0 || email.isEmpty) {
+      setState(() {
+        _loadingReport = false;
+        _report = null;
+        _reportError =
+            'An organization and user email are required to sync Cost Guard.';
+      });
+      return;
+    }
     setState(() {
       _loadingReport = true;
       _reportError = null;
     });
     final result = await _authService.syncAndFetchCostGuardReport(
-      mysqlTenantId: _mysqlTenantId,
+      organizationId: organizationId,
+      email: email,
       subscriptionId: subscriptionId,
     );
     if (!mounted || subscriptionId != _selectedSubscriptionId) return;
@@ -1255,9 +1281,11 @@ class CostGuardReportView extends StatelessWidget {
     final safeMax = chartMax <= 0 ? 1.0 : chartMax;
 
     final trendPct = _num(summary, 'trend7DayPercent');
+    final trendDirection = _str(summary, 'trendDirection')?.toUpperCase();
     final trendUp =
-        (_str(summary, 'trendDirection')?.toUpperCase() == 'UP') ||
-        trendPct > 0;
+        trendDirection == 'UP' || (trendDirection == null && trendPct > 0);
+    final trendDown =
+        trendDirection == 'DOWN' || (trendDirection == null && trendPct < 0);
     final trendSummary =
         _str(summary, 'trendSummary') ??
         (trendUp
@@ -1574,13 +1602,19 @@ class CostGuardReportView extends StatelessWidget {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              '${trendUp ? '↑' : '↓'} ${trendPct.abs().toStringAsFixed(1)}%',
+                              '${trendUp
+                                  ? '↑'
+                                  : trendDown
+                                  ? '↓'
+                                  : '→'} ${trendPct.abs().toStringAsFixed(1)}%',
                               style: portalText(
                                 size: 22,
                                 weight: FontWeight.w800,
                                 color: trendUp
                                     ? const Color(0xFF9B2C2C)
-                                    : const Color(0xFF1F6F54),
+                                    : trendDown
+                                    ? const Color(0xFF1F6F54)
+                                    : _muted,
                               ),
                             ),
                             const SizedBox(height: 6),

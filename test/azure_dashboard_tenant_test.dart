@@ -23,7 +23,8 @@ void main() {
 
       final result = await http.runWithClient(
         () => AuthService().syncAndFetchCostGuardReport(
-          mysqlTenantId: 1,
+          organizationId: 1,
+          email: 'admin@example.com',
           subscriptionId: '6cdaa9a1-075f-49f8-b43c-4800a909f13a',
         ),
         () => client,
@@ -34,7 +35,8 @@ void main() {
       expect(requests[0].url.path, '/api/reports/cost-guard/sync');
       expect(requests[1].url.path, '/api/reports/cost-guard');
       for (final request in requests) {
-        expect(request.url.queryParameters['mysqlTenantId'], '1');
+        expect(request.url.queryParameters['organizationId'], '1');
+        expect(request.url.queryParameters['email'], 'admin@example.com');
         expect(
           request.url.queryParameters['subscriptionId'],
           '6cdaa9a1-075f-49f8-b43c-4800a909f13a',
